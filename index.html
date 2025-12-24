@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>误差函数erf(z) 计算与可视化</title>
+    <!-- 引入MathJax渲染公式 -->
+    <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- 引入Chart.js绘图 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+        }
+        body {
+            padding: 2rem;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 0.5rem;
+            margin-bottom: 1.5rem;
+        }
+        .formula {
+            background: #fefefe;
+            padding: 1rem;
+            border-radius: 6px;
+            margin: 1rem 0;
+            text-align: center;
+        }
+        .control-panel {
+            background: #e8f4fd;
+            padding: 1rem;
+            border-radius: 6px;
+            margin: 1.5rem 0;
+        }
+        .control-panel label {
+            display: inline-block;
+            margin-right: 1rem;
+            color: #2c3e50;
+        }
+        .control-panel input {
+            padding: 0.5rem;
+            width: 80px;
+            margin-right: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .control-panel button {
+            padding: 0.5rem 1.5rem;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .control-panel button:hover {
+            background: #2980b9;
+        }
+        #chart-container {
+            width: 100%;
+            height: 400px;
+            margin: 2rem 0;
+        }
+        .note {
+            color: #34495e;
+            line-height: 1.6;
+            margin-top: 1rem;
+        }
+        code {
+            background: #f8f9fa;
+            padding: 0.2rem 0.4rem;
+            border-radius: 4px;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>误差函数 erf(z) 计算与可视化</h1>
+
+        <!-- 1. 误差函数公式展示 -->
+        <div class="formula">
+            \[
+            \text{erf}(z) = \frac{2}{\sqrt{\pi}} \left( z - \frac{z^3}{1! \cdot 3} + \frac{z^5}{2! \cdot 5} - \frac{z^7}{3! \cdot 7} + \dots \right) = \frac{2}{\sqrt{\pi}} \sum_{n=0}^{\infty} (-1)^n \frac{z^{2n+1}}{n! \cdot (2n+1)} 
+            \]
+        </div>
+
+        <!-- 2. 交互控制区 -->
+        <div class="control-panel">
+            <label>z的取值范围：</label>
+            <input type="number" id="zMin" value="-5" step="1"> 至 
+            <input type="number" id="zMax" value="5" step="1">
+            <label>计算精度（公差）：</label>
+            <input type="number" id="tol" value="0.0000000001" step="0.0000000001">
+            <button onclick="renderChart()">重新计算并绘图</button>
+        </div>
+
+        <!-- 3. 绘图区域 -->
+        <div id="chart-container">
+            <canvas id="erfChart"></canvas>
+        </div>
+
+        <!-- 4. 说明 -->
+        <div class="note">
+            <p>✅ 核心逻辑说明：</p>
+            <ul style="margin-left: 2rem; margin-top: 0.5rem;">
+                <li>通过JavaScript实现级数展开法计算<code>erf(z)</code>，迭代至项的绝对值小于设定公差；</li>
+                <li>曲线特征：奇函数（关于原点对称），z>0时单调递增趋近于1，z<0时单调递减趋近于-1；</li>
+                <li>可修改输入框中的z范围/公差，点击按钮实时更新曲线。</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // ------------- 核心：JS实现erf(z)的级数展开计算 -------------
+        function erf(z, tol = 1e-10) {
+            const coeff = 2 / Math.sqrt(Math.PI); // 级数前系数 2/√π
+            let sumTerms = 0; // 级数累加和
+            let n = 0; // 迭代索引
+            const maxN = 200; // 最大迭代次数（防止死循环）
+
+            while (n <= maxN) {
+                // 计算当前项：(-1)^n * z^(2n+1) / [n!*(2n+1)]
+                const numerator = Math.pow(-1, n) * Math.pow(z, 2 * n + 1);
+                const denominator = factorial(n) * (2 * n + 1);
+                const term = numerator / denominator;
+
+                sumTerms += term;
+
+                // 收敛判断：当前项绝对值小于公差则停止
+                if (Math.abs(term) < tol) break;
+                n++;
+            }
+
+            return coeff * sumTerms;
+        }
+
+        // 辅助：计算阶乘（n!）
+        function factorial(n) {
+            if (n === 0 || n === 1) return 1;
+            let result = 1;
+            for (let i = 2; i <= n; i++) {
+                result *= i;
+            }
+            return result;
+        }
+
+        // ------------- 绘图函数 -------------
+        function renderChart() {
+            // 获取用户输入的参数
+            const zMin = parseFloat(document.getElementById('zMin').value);
+            const zMax = parseFloat(document.getElementById('zMax').value);
+            const tol = parseFloat(document.getElementById('tol').value);
+
+            // 生成z的采样点（200个点，保证曲线平滑）
+            const pointCount = 200;
+            const zData = [];
+            const erfData = [];
+            const step = (zMax - zMin) / (pointCount - 1);
+
+            for (let i = 0; i < pointCount; i++) {
+                const z = zMin + i * step;
+                zData.push(z);
+                erfData.push(erf(z, tol));
+            }
+
+            // 获取canvas上下文，初始化Chart
+            const ctx = document.getElementById('erfChart').getContext('2d');
+            // 先销毁已有图表（避免重复渲染）
+            if (window.erfChartInstance) {
+                window.erfChartInstance.destroy();
+            }
+
+            // 创建新图表
+            window.erfChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: zData,
+                    datasets: [{
+                        label: 'erf(z) 级数展开计算结果',
+                        data: erfData,
+                        borderColor: '#3498db', // 蓝色
+                        borderWidth: 2,
+                        fill: false,
+                        tension: 0.1 // 曲线平滑度
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'z',
+                                font: { size: 12 }
+                            },
+                            grid: { display: true }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'erf(z)',
+                                font: { size: 12 }
+                            },
+                            min: -1.1, // y轴范围（适配erf(z)的取值）
+                            max: 1.1,
+                            grid: { display: true }
+                        }
+                    },
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '误差函数 erf(z) 与 z 的关系曲线',
+                            font: { size: 14 }
+                        },
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 页面加载完成后自动绘图
+        window.onload = renderChart;
+    </script>
+</body>
+</html>
